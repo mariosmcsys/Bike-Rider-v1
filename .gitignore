@@ -8,6 +8,9 @@ dist/
 # Test artifacts
 tests/shots/
 
+# Original downloaded art (optimised outputs live in public/models/cars)
+source-assets/
+
 # Logs & OS files
 *.log
 npm-debug.log*

@@ -11,7 +11,7 @@ import {
   BIKE_HALF_LENGTH,
   MIN_TRAFFIC_SPEED,
 } from '../data/traffic.js';
-import { createVehicleMesh } from './VehicleFactory.js';
+import { createVehicleMesh, getVariantCount, getVehicleDims } from './VehicleFactory.js';
 import { rand, randInt, clamp } from '../core/Utils.js';
 
 const KMH = 1 / 3.6;
@@ -76,9 +76,9 @@ export class Traffic {
   }
 
   _spawn(dir, lane, z, type, speedKmh) {
-    const spec = VEHICLE_SPECS[type];
-    const variant = randInt(0, spec.palettes.length - 1);
+    const variant = randInt(0, Math.max(0, getVariantCount(type) - 1));
     const group = this._acquire(type, variant);
+    const dims = getVehicleDims(type, variant);
     const x = (dir === 1 ? LANES : ONCOMING_LANES)[lane];
     group.position.set(x, 0, z);
     group.rotation.y = dir === -1 ? Math.PI : 0;
@@ -94,11 +94,11 @@ export class Traffic {
       prevZ: z,
       speed: speedKmh * KMH,
       speedKmh,
-      halfW: spec.width / 2 + 0.02,
-      halfL: spec.length / 2,
-      length: spec.length,
-      width: spec.width,
-      height: spec.height,
+      halfW: dims.width / 2 + 0.02,
+      halfL: dims.length / 2,
+      length: dims.length,
+      width: dims.width,
+      height: dims.height,
       passed: false,
       closeTime: 0,
       closeAwarded: false,

@@ -1,4 +1,6 @@
-// Highway layout + traffic vehicle catalog (procedural models are built from these specs).
+// Highway layout + traffic vehicle catalog.
+// `models` lists the GLB car models (public/models/cars/<id>.glb) used as visual variants of a
+// traffic type; `palettes` are the procedural fallbacks (also used for truck/bus, which have no GLB).
 
 export const LANE_WIDTH = 3.6;
 /** Player carriageway lane centres (left -> right). Forward travel is -Z. */
@@ -24,6 +26,7 @@ export const VEHICLE_SPECS = {
     width: 1.84,
     height: 1.46,
     speed: [68, 84],
+    models: ['sedan', 'coupe', 'wagon'],
     palettes: [
       { body: 0xe9eaee, accent: 0x1a1c20 },
       { body: 0xb9bec7, accent: 0x1a1c20 },
@@ -38,6 +41,7 @@ export const VEHICLE_SPECS = {
     width: 1.78,
     height: 1.52,
     speed: [66, 82],
+    models: ['compact'],
     palettes: [
       { body: 0xe6e7ea, accent: 0x1a1c20 },
       { body: 0x2c8f8a, accent: 0xe6e7ea },
@@ -51,13 +55,27 @@ export const VEHICLE_SPECS = {
     width: 1.84,
     height: 1.5,
     speed: [70, 86],
+    models: ['hatchback'],
     palettes: [{ body: 0xf7c531, accent: 0x17181c }],
+  },
+  sport: {
+    length: 3.91,
+    width: 1.77,
+    height: 1.04,
+    speed: [76, 92],
+    models: ['sport'],
+    palettes: [
+      { body: 0xb01e24, accent: 0x15171b },
+      { body: 0xe4e6ea, accent: 0x15171b },
+      { body: 0x1b1d22, accent: 0xd9b038 },
+    ],
   },
   suv: {
     length: 4.95,
     width: 1.98,
     height: 1.84,
     speed: [66, 82],
+    models: ['suv', 'offroad'],
     palettes: [
       { body: 0x1d1f24, accent: 0xc6c9cf },
       { body: 0xeceded, accent: 0x181a1e },
@@ -71,6 +89,7 @@ export const VEHICLE_SPECS = {
     width: 1.96,
     height: 1.78,
     speed: [64, 80],
+    models: ['pickup'],
     palettes: [
       { body: 0xa1302b, accent: 0x1a1c20 },
       { body: 0xe9eaee, accent: 0x24262b },
@@ -83,6 +102,7 @@ export const VEHICLE_SPECS = {
     width: 2.04,
     height: 2.3,
     speed: [60, 74],
+    models: ['minivan'],
     palettes: [
       { body: 0xe8e9ec, accent: 0x2c5f9e },
       { body: 0xd2d5da, accent: 0x7a2f2f },
@@ -127,6 +147,7 @@ export const LANE_TYPE_WEIGHTS = [
     ['sedan', 34],
     ['hatch', 18],
     ['taxi', 14],
+    ['sport', 6],
     ['suv', 24],
     ['pickup', 4],
     ['van', 3],
@@ -137,6 +158,7 @@ export const LANE_TYPE_WEIGHTS = [
     ['sedan', 28],
     ['hatch', 18],
     ['taxi', 12],
+    ['sport', 3],
     ['suv', 20],
     ['pickup', 8],
     ['van', 8],

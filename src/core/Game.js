@@ -7,6 +7,7 @@ import { Traffic } from '../world/Traffic.js';
 import { Effects } from '../world/Effects.js';
 import { Garage } from '../world/Garage.js';
 import { createBikeModel } from '../world/BikeFactory.js';
+import { loadCarModels } from '../world/CarModels.js';
 import { loadSave, writeSave, clearSave, defaultSave } from './Storage.js';
 import { Input } from './Input.js';
 import { AudioManager } from './Audio.js';
@@ -139,19 +140,36 @@ export class Game {
   }
 
   boot() {
+    const startedAt = performance.now();
     this._applyQuality();
     this._onResize();
     this.ready = true;
     this.lastTime = performance.now();
     requestAnimationFrame(this._frame);
 
-    // Give the loading screen one short beat so the first frames are ready before revealing the menu.
-    setTimeout(() => {
-      if (this.booted) return;
-      this.booted = true;
-      this.showMenu();
-      this.ui.finishLoading();
-    }, 650);
+    // Load the traffic car models while the loading screen is up; any failure falls back to the
+    // procedural vehicles, and a stalled request can never trap the player on the loader.
+    this.ui.setLoader(0.12, 'Loading traffic models…');
+    const modelsReady = loadCarModels({
+      onProgress: (fraction) => {
+        this.ui.setLoader(0.12 + fraction * 0.8, `Loading traffic models… ${Math.round(fraction * 100)}%`);
+      },
+    }).catch((err) => {
+      console.warn('[Apex Rider] Traffic car models unavailable — using procedural vehicles.', err);
+    });
+    const timeout = new Promise((resolve) => setTimeout(resolve, 8000));
+
+    Promise.race([modelsReady, timeout]).then(() => {
+      // Give the loading screen one short beat so the first frames are ready before revealing the menu.
+      const delay = Math.max(0, 650 - (performance.now() - startedAt));
+      setTimeout(() => {
+        if (this.booted) return;
+        this.booted = true;
+        this.ui.setLoader(1, 'Ready');
+        this.showMenu();
+        this.ui.finishLoading();
+      }, delay);
+    });
   }
 
   // =========================================================================

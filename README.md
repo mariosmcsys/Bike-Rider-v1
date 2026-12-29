@@ -4,7 +4,7 @@ A first-person 3D motorcycle traffic racing game for the browser, built with **T
 
 ## Features
 
-- **Real 3D highway** — four-lane carriageway with an oncoming carriageway, procedural low-poly cars, SUVs, vans, trucks and buses, roadside buildings, billboards, trees, hills, streetlights, a tunnel, dynamic sun/shadows, fog, sky dome, speed lines, camera FOV kick, lean and collision shake.
+- **Real 3D highway** — four-lane carriageway with an oncoming carriageway, textured 3D car models (sedans, coupes, wagons, hatchbacks, taxis, sports cars, SUVs, off-roaders, pickups and minivans) alongside procedural trucks and buses, roadside buildings, billboards, trees, hills, streetlights, a tunnel, dynamic sun/shadows, fog, sky dome, speed lines, camera FOV kick, lean and collision shake.
 - **Arcade bike physics** — auto-cruise when you release the throttle, full-throttle acceleration with a speed-dependent curve, braking down to a rolling minimum, speed-sensitive steering with lean, road-edge clamping and a first-person handlebar/headlight view.
 - **Traffic AI** — continuous same-direction and oncoming spawns with density ramping up over time, lane changes, safe-lane seeding, real 3D bounding-box collisions, and vehicle-specific speeds and dimensions.
 - **Scoring & economy** — distance points, overtake / near miss / close call / close-ride bonuses with a combo multiplier (up to x5, 4 s window), floating HUD popups, run cash, and permanent wallet.
@@ -51,6 +51,32 @@ The production build uses relative asset paths (`base: './'`), so `dist/` can be
 - Both accept `APP_URL` (default `http://127.0.0.1:5173/`), e.g. `APP_URL=http://127.0.0.1:4173/ node tests/e2e.mjs` against the preview server.
 - Tests look for local Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`, falling back to Edge.
 
+## Traffic car models
+
+Passenger traffic uses ten optimised, self-contained glTF 2.0 models in `public/models/cars/` (one GLB per car, ~0.4–0.5 MB each, embedded textures, 4–5 draw calls per car) loaded during the boot screen. Each traffic type maps to one or more model variants (via `models` in `src/data/traffic.js`):
+
+| Traffic type | Model variants |
+| --- | --- |
+| `sedan` | `sedan`, `coupe`, `wagon` |
+| `hatch` | `compact` |
+| `taxi` | `hatchback` (yellow) |
+| `sport` | `sport` |
+| `suv` | `suv`, `offroad` |
+| `pickup` | `pickup` |
+| `van` | `minivan` |
+| `truck`, `bus` | procedural meshes (no model in the pack) |
+
+Collision footprints (`halfW`/`halfL`) use the actual model dimensions. If a model fails to load, that type falls back to the original procedural vehicle automatically. The models are generated from the Sketchfab pack by `tools/build_car_models.mjs` (isolates each car, removes the display disc, bakes the front to −Z, centres it on the road at y = 0, merges parts per material role and downscales textures):
+
+```bash
+# expects the original pack at source-assets/models/cars/generic_passenger_car_pack.glb
+node tools/build_car_models.mjs
+```
+
+### Credits
+
+- **"Generic passenger car pack"** by [Comrade1280](https://sketchfab.com/comrade1280), licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/). Source: <https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5>. The pack was modified for this game (split per car, re-oriented, merged and re-textured at reduced resolution).
+
 ## Bikes
 
 | Bike | Tag | Price | Top speed |
@@ -93,11 +119,12 @@ src/
   data/
     bikes.js               bike catalog, upgrade costs and stat math
     missions.js            12 career missions
-    traffic.js             vehicle specs, colors, lane definitions
+    traffic.js             vehicle specs, model variants, colors, lane definitions
   world/
     Environment.js         sky, lights, highway, scenery, tunnel, scene recycling
     Traffic.js             spawning, traffic AI, pass/near-miss/close-ride detection
-    VehicleFactory.js      procedural vehicle meshes
+    CarModels.js           GLB car model loader + shared clone factory
+    VehicleFactory.js      model/procedural vehicle selection + procedural fallback meshes
     BikeFactory.js         procedural motorcycle meshes (road + first-person cockpit)
     Garage.js              showroom scene, pedestal, drag rotation
     Effects.js             speed lines + crash particle effects
@@ -108,6 +135,10 @@ src/
     UIManager.js           screen flow, HUD, garage/missions/settings bindings, popups, toasts
   styles/
     base.css / ui.css / hud.css   design tokens, menus, responsive layouts, HUD
+public/
+  models/cars/*.glb        optimised traffic car models (embedded textures)
+tools/
+  build_car_models.mjs     converts the source Sketchfab pack into public/models/cars/
 tests/
   smoke.mjs                quick visual smoke test
   e2e.mjs                  full Playwright e2e entry point

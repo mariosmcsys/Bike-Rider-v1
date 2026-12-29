@@ -1,9 +1,11 @@
-// Procedural traffic vehicles. Every variant is merged into two geometries
-// (vertex-coloured body + emissive lights) so each vehicle costs only 2 draw calls.
+// Traffic vehicle factory: prefers the pre-built GLB car models (CarModels.js) and falls back
+// to lightweight procedural vehicles (merged into two geometries: vertex-coloured body +
+// emissive lights, 2 draw calls) for trucks/buses or if a model is unavailable.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLE_SPECS } from '../data/traffic.js';
+import { hasCarModel, getCarModelDims, createCarModelMesh } from './CarModels.js';
 
 const C = {
   glass: 0x111a25,
@@ -561,9 +563,22 @@ function buildVehicle(type, spec, palette) {
   }
 }
 
-/** Create a renderable vehicle group (cached geometry, fresh meshes). */
+function modelForVariant(spec, variant) {
+  const models = spec.models;
+  if (!models || !models.length) return null;
+  const i = ((variant % models.length) + models.length) % models.length;
+  const id = models[i];
+  return hasCarModel(id) ? id : null;
+}
+
+/** Create a renderable vehicle group: cloned GLB model when available, else procedural mesh. */
 export function createVehicleMesh(type, variant = 0) {
   const spec = VEHICLE_SPECS[type] || VEHICLE_SPECS.sedan;
+  const modelId = modelForVariant(spec, variant);
+  if (modelId) {
+    const model = createCarModelMesh(modelId);
+    if (model) return model;
+  }
   const v = ((variant % spec.palettes.length) + spec.palettes.length) % spec.palettes.length;
   const key = `${type}:${v}`;
   let geo = cache.get(key);
@@ -582,8 +597,21 @@ export function createVehicleMesh(type, variant = 0) {
   return group;
 }
 
+/** Number of visual variants for a type (loaded models, or procedural palettes as fallback). */
 export function getVariantCount(type) {
-  return (VEHICLE_SPECS[type] || VEHICLE_SPECS.sedan).palettes.length;
+  const spec = VEHICLE_SPECS[type] || VEHICLE_SPECS.sedan;
+  const models = spec.models;
+  if (models && models.length && models.some((id) => hasCarModel(id))) return models.length;
+  return spec.palettes.length;
+}
+
+/** Footprint of the vehicle that `createVehicleMesh(type, variant)` actually builds. */
+export function getVehicleDims(type, variant = 0) {
+  const spec = VEHICLE_SPECS[type] || VEHICLE_SPECS.sedan;
+  const modelId = modelForVariant(spec, variant);
+  const dims = modelId ? getCarModelDims(modelId) : null;
+  if (dims) return dims;
+  return { length: spec.length, width: spec.width, height: spec.height };
 }
 
 /** Number of distinct vehicle types × variants cached so far (debug helper). */
