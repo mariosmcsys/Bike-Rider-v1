@@ -3,6 +3,8 @@
 //  - the first-person cockpit (adds rider arms + gloves and keeps everything in view)
 
 import * as THREE from 'three';
+import { createRiderArms } from './RiderArms.js';
+import { createLoadedBikeModel } from './BikeModels.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -162,7 +164,7 @@ function buildWheel(M) {
  * @param {object} bikeDef entry from data/bikes.js
  * @param {{firstPerson?: boolean}} opts
  */
-export function createBikeModel(bikeDef, { firstPerson = false } = {}) {
+function createProceduralBikeModel(bikeDef, { firstPerson = false } = {}) {
   const M = createMaterials(bikeDef.look);
   const style = bikeDef.look.style;
   const naked = style === 'street';
@@ -442,28 +444,7 @@ export function createBikeModel(bikeDef, { firstPerson = false } = {}) {
 
   // ------------------------------------------------------------------ Rider arms (first person only)
   if (firstPerson) {
-    for (const gp of gripPoints) {
-      const side = gp.side;
-      const shoulder = V3(side * 0.34, 1.275, 0.34);
-      const elbow = V3(side * 0.395, 1.085, 0.03);
-      const gripCenter = new THREE.Vector3().addVectors(gp.a, gp.b).multiplyScalar(0.5);
-      const wrist = V3(gripCenter.x + side * 0.02, gripCenter.y + 0.045, gripCenter.z + 0.095);
-
-      chassis.add(tubeMesh(shoulder, elbow, 0.064, M.jacket, 14, 0.058));
-      chassis.add(sphereMesh(M.jacket, 0.064, 0.064, 0.07, elbow.x, elbow.y, elbow.z, 0, 0, 0, 12));
-      chassis.add(tubeMesh(elbow, wrist, 0.055, M.jacket, 14, 0.047));
-      // Glove cuff
-      const cuffA = new THREE.Vector3().lerpVectors(elbow, wrist, 0.78);
-      chassis.add(tubeMesh(cuffA, wrist, 0.058, M.glove, 12, 0.056));
-      // Glove hand on the grip
-      const dir = new THREE.Vector3().subVectors(gp.b, gp.a);
-      const theta = Math.atan2(dir.z, dir.x);
-      const hand = boxMesh(M.glove, 0.108, 0.082, 0.108, gripCenter.x, gripCenter.y + 0.004, gripCenter.z, 0, -side * theta, 0);
-      chassis.add(hand);
-      // Knuckle guard (accent)
-      const knuckle = boxMesh(M.accent, 0.082, 0.026, 0.036, gripCenter.x, gripCenter.y + 0.044, gripCenter.z + 0.028, 0, -side * theta, 0);
-      chassis.add(knuckle);
-    }
+    chassis.add(createRiderArms(gripPoints, M));
   }
 
   // Shadows
@@ -476,4 +457,17 @@ export function createBikeModel(bikeDef, { firstPerson = false } = {}) {
   });
 
   return { root, steer, frontWheel, rearWheel, materials: M };
+}
+
+/**
+ * Build a motorcycle model. Bikes with a loaded GLB (the starter GSX-R 600) use the real
+ * model; every other bike falls back to the procedural builder.
+ * Returns { root, steer, frontWheel, rearWheel }.
+ * @param {object} bikeDef entry from data/bikes.js
+ * @param {{firstPerson?: boolean}} opts
+ */
+export function createBikeModel(bikeDef, { firstPerson = false } = {}) {
+  const loaded = createLoadedBikeModel(bikeDef, { firstPerson });
+  if (loaded) return loaded;
+  return createProceduralBikeModel(bikeDef, { firstPerson });
 }

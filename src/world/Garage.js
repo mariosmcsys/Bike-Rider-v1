@@ -158,8 +158,8 @@ export class Garage {
     scene.add(frontFill);
   }
 
-  setBike(bikeId) {
-    if (this.currentBikeId === bikeId) return;
+  setBike(bikeId, force = false) {
+    if (this.currentBikeId === bikeId && !force) return;
     this.currentBikeId = bikeId;
     if (this.model) {
       this.turntable.remove(this.model.root);
@@ -169,7 +169,7 @@ export class Garage {
     const built = createBikeModel(getBike(bikeId));
     built.root.scale.setScalar(1.2);
     built.root.position.set(0, 0.168, 0);
-    built.steer.rotation.y = 0.28;
+    built.steer.rotation.y = built.showroomSteer ?? 0.28;
     this.turntable.add(built.root);
     this.model = built;
     this.idleTime = 0;
@@ -178,11 +178,12 @@ export class Garage {
 
   _disposeModel(root) {
     root.traverse((o) => {
-      if (o.isMesh) {
-        o.geometry.dispose();
-        if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
-        else if (o.material) o.material.dispose();
-      }
+      if (!o.isMesh) return;
+      // Imported GLB instances share geometry/materials with the cached template.
+      if (o.userData.shared) return;
+      o.geometry.dispose();
+      if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
+      else if (o.material) o.material.dispose();
     });
   }
 

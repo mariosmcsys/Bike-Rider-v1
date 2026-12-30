@@ -26,18 +26,18 @@ const UPGRADE_BASE_COST = [450, 900, 1600, 2600, 4000];
 export const BIKES = [
   {
     id: 'corsa150',
-    name: 'Corsa 150',
-    tag: 'Street Starter',
+    name: 'Suzuki GSX-R 600',
+    tag: 'Supersport Icon',
     price: 0,
     stats: { topSpeedKmh: 158, accel: 9.2, brake: 15.0, handling: 8.2 },
-    blurb: 'Light, flickable and forgiving. The perfect first ride for carving through highway traffic.',
+    blurb: 'The 2017 GSX-R 600 — light, flickable and forgiving. A perfect first ride for carving through highway traffic.',
     look: {
       style: 'sport',
-      primary: 0xd7263d,
-      secondary: 0x16171b,
-      accent: 0xf3f1ea,
-      metal: 0x9aa2ad,
-      exhaust: 0x767d87,
+      primary: 0x1f5fff,
+      secondary: 0x101216,
+      accent: 0xf4d21f,
+      metal: 0xa7afb8,
+      exhaust: 0x8a9199,
     },
   },
   {

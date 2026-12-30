@@ -8,6 +8,7 @@ import { Effects } from '../world/Effects.js';
 import { Garage } from '../world/Garage.js';
 import { createBikeModel } from '../world/BikeFactory.js';
 import { loadCarModels } from '../world/CarModels.js';
+import { loadBikeModels, hasBikeModel } from '../world/BikeModels.js';
 import { loadSave, writeSave, clearSave, defaultSave } from './Storage.js';
 import { Input } from './Input.js';
 import { AudioManager } from './Audio.js';
@@ -147,19 +148,36 @@ export class Game {
     this.lastTime = performance.now();
     requestAnimationFrame(this._frame);
 
-    // Load the traffic car models while the loading screen is up; any failure falls back to the
-    // procedural vehicles, and a stalled request can never trap the player on the loader.
-    this.ui.setLoader(0.12, 'Loading traffic models…');
+    // Load the traffic car models and the imported starter motorcycle while the loading screen
+    // is up; any failure falls back to procedural models, and a stalled request can never trap
+    // the player on the loader.
+    this.ui.setLoader(0.1, 'Loading models…');
+    let carFrac = 0;
+    let bikeFrac = 0;
+    const updateLoader = () => {
+      const f = carFrac * 0.72 + bikeFrac * 0.28;
+      this.ui.setLoader(0.1 + f * 0.82, `Loading models… ${Math.round(f * 100)}%`);
+    };
     const modelsReady = loadCarModels({
       onProgress: (fraction) => {
-        this.ui.setLoader(0.12 + fraction * 0.8, `Loading traffic models… ${Math.round(fraction * 100)}%`);
+        carFrac = fraction;
+        updateLoader();
       },
     }).catch((err) => {
       console.warn('[Apex Rider] Traffic car models unavailable — using procedural vehicles.', err);
     });
-    const timeout = new Promise((resolve) => setTimeout(resolve, 8000));
+    const bikeReady = loadBikeModels({
+      onProgress: (fraction) => {
+        bikeFrac = fraction;
+        updateLoader();
+        if (fraction >= 1) this._onBikeModelsLoaded();
+      },
+    }).catch((err) => {
+      console.warn('[Apex Rider] Imported motorcycle model unavailable — using procedural fallback.', err);
+    });
+    const timeout = new Promise((resolve) => setTimeout(resolve, 10000));
 
-    Promise.race([modelsReady, timeout]).then(() => {
+    Promise.race([Promise.all([modelsReady, bikeReady]), timeout]).then(() => {
       // Give the loading screen one short beat so the first frames are ready before revealing the menu.
       const delay = Math.max(0, 650 - (performance.now() - startedAt));
       setTimeout(() => {
@@ -222,20 +240,54 @@ export class Game {
   // =========================================================================
   // Bikes (attract + first-person models rebuilt when selection changes)
 
-  _buildBikes() {
+  _onBikeModelsLoaded() {
+    if (!hasBikeModel('corsa150')) return;
+    this._buildBikes(true);
+    if (this.garage && this.garage.currentBikeId) this.garage.setBike(this.garage.currentBikeId, true);
+    this.needsRedraw = true;
+  }
+
+  _buildBikes(preserveState = false) {
     const def = getBike(this.save.selectedBike);
+    const snap = (m) =>
+      m
+        ? {
+            visible: m.root.visible,
+            pos: m.root.position.clone(),
+            rot: m.root.rotation.clone(),
+            steer: m.steer.rotation.clone(),
+            fw: m.frontWheel.rotation.clone(),
+            rw: m.rearWheel.rotation.clone(),
+          }
+        : null;
+    const prevAttract = preserveState ? snap(this.attractBike) : null;
+    const prevFp = preserveState ? snap(this.fpBike) : null;
+
     this._disposeModel(this.attractBike);
     this._disposeModel(this.fpBike);
     this.scene.remove(this.attractBike ? this.attractBike.root : null);
     this.scene.remove(this.fpBike ? this.fpBike.root : null);
 
+    const apply = (model, s) => {
+      if (!s) {
+        model.root.visible = false;
+        return;
+      }
+      model.root.visible = s.visible;
+      model.root.position.copy(s.pos);
+      model.root.rotation.copy(s.rot);
+      model.steer.rotation.copy(s.steer);
+      model.frontWheel.rotation.copy(s.fw);
+      model.rearWheel.rotation.copy(s.rw);
+    };
+
     this.attractBike = createBikeModel(def);
-    this.attractBike.root.visible = false;
     this.scene.add(this.attractBike.root);
+    apply(this.attractBike, prevAttract);
 
     this.fpBike = createBikeModel(def, { firstPerson: true });
-    this.fpBike.root.visible = false;
     this.scene.add(this.fpBike.root);
+    apply(this.fpBike, prevFp);
   }
 
   _disposeModel(model) {
@@ -243,11 +295,12 @@ export class Game {
     const mats = new Set();
     const geos = new Set();
     model.root.traverse((o) => {
-      if (o.isMesh) {
-        geos.add(o.geometry);
-        if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m));
-        else if (o.material) mats.add(o.material);
-      }
+      if (!o.isMesh) return;
+      // Imported GLB meshes share geometry/materials/textures with the cached template.
+      if (o.userData.shared) return;
+      geos.add(o.geometry);
+      if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m));
+      else if (o.material) mats.add(o.material);
     });
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());

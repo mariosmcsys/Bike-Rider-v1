@@ -12,7 +12,7 @@ A first-person 3D motorcycle traffic racing game for the browser, built with **T
   - **Endless Ride** — free roam with milestone progress and personal bests.
   - **Career** — 12 sequential missions (distance, overtakes, near misses, top speed, score, timed challenge). Crashing or timing out fails the mission; first completion pays the reward, replays pay run cash only.
   - **Time Trial** — 60 seconds to set the best score.
-- **Garage** — 6 motorcycles with distinct 3D models and stats, drag-to-rotate showroom, buying and bike selection, and 5-level Engine / Brakes / Handling upgrades per bike with live stat previews.
+- **Garage** — 6 motorcycles with distinct 3D models and stats (the starter is an imported, optimised Suzuki GSX-R 600 GLB; the other five are procedurally built), drag-to-rotate showroom, buying and bike selection, and 5-level Engine / Brakes / Handling upgrades per bike with live stat previews.
 - **Menus** — animated main menu, mission select, garage, settings (volume sliders, quality presets, camera shake, touch-control mode), pause, and a detailed game-over breakdown.
 - **Persistence** — money, owned bikes, selection, upgrades, missions, bests, lifetime stats and settings are saved to `localStorage` (`apex_rider_save_v1`).
 - **Responsive & mobile-ready** — desktop layout plus a stacked mobile layout with large multi-touch controls (steer + gas + brake), safe-area insets, and automatic low/medium/high quality selection. Graphics quality can be forced in Settings.
@@ -47,7 +47,7 @@ The production build uses relative asset paths (`base: './'`), so `dist/` can be
 ## Testing
 
 - `node tests/smoke.mjs` — quick boot + screen walk with screenshots (`tests/shots/`).
-- `node tests/e2e.mjs` (or `npm test`) — full end-to-end suite in real Chrome via `playwright-core` + CDP: 256 checks covering boot, menu, missions, garage drag/buy/upgrade/select, endless/time-trial/career runs, combo scoring, close-ride rules, collisions, game over payouts, persistence, settings, reset and mobile touch/layout. Screenshots are written to `tests/shots/e2e/`.
+- `node tests/e2e.mjs` (or `npm test`) — full end-to-end suite in real Chrome via `playwright-core` + CDP: 257 checks covering boot, menu, missions, garage drag/buy/upgrade/select, endless/time-trial/career runs, combo scoring, close-ride rules, collisions, game over payouts, persistence, settings, reset and mobile touch/layout. Screenshots are written to `tests/shots/e2e/`.
 - Both accept `APP_URL` (default `http://127.0.0.1:5173/`), e.g. `APP_URL=http://127.0.0.1:4173/ node tests/e2e.mjs` against the preview server.
 - Tests look for local Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`, falling back to Edge.
 
@@ -81,7 +81,7 @@ node tools/build_car_models.mjs
 
 | Bike | Tag | Price | Top speed |
 | --- | --- | --- | --- |
-| Corsa 150 | Street Starter | Free | 158 km/h |
+| Suzuki GSX-R 600 | Supersport Icon | Free | 158 km/h |
 | Viper 400 | City Predator | $3,200 | 180 km/h |
 | Falcon 600 | Track Weapon | $8,500 | 200 km/h |
 | Blade 900RR | Superbike | $20,000 | 222 km/h |
@@ -89,6 +89,21 @@ node tools/build_car_models.mjs
 | Legend V4 | MotoGP Replica | $85,000 | 266 km/h |
 
 Upgrade levels 1–5 per bike: **Engine** (+4% top speed, +6% acceleration per level), **Brakes** (+8% braking force), **Handling** (+5.5% steering response). Upgrade prices scale with bike tier and level.
+
+### Starter motorcycle model
+
+The free starter bike (`corsa150`, displayed as **Suzuki GSX-R 600**) uses a real glTF 2.0 model in `public/models/bike/2017_suzuki_gsx-r_600.glb` (16.2 MB, 285k triangles, embedded textures). It is the optimised output of `tools/build_bike_models.mjs`, which takes the original 75.8 MB Sketchfab download, strips the display stand, levels and centres the bike (front −Z, tyres on y = 0), splits the wheels into their own pivot groups for spinning/steering, drops unused tangents and UV channels, removes the expensive transmission extension, and downscales textures to 512–1024 px:
+
+```bash
+# expects the original download at source-assets/models/bikes/2017_suzuki_gsx-r_600.glb
+node tools/build_bike_models.mjs
+```
+
+The model loads during the boot screen (`src/world/BikeModels.js`) and is shared by the menu attract ride, the garage showroom and the first-person cockpit (with rider arms from `src/world/RiderArms.js`). If the GLB fails to load, the starter automatically falls back to the procedural sport bike; if it arrives after a slow boot timeout, the menu/garage/run models are rebuilt in place. All other bikes remain procedural.
+
+#### Bike model credits
+
+- **"2017 SUZUKI GSX-R 600"** by [dragos12_](https://sketchfab.com/dragos12_), licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/). Source: <https://sketchfab.com/3d-models/2017-suzuki-gsx-r-600-213987aa811240328b97b125e35e22a2>. The model was modified for this game (stand removed, re-oriented, wheels separated, geometry trimmed and textures downscaled).
 
 ## Scoring Quick Reference
 
@@ -125,7 +140,9 @@ src/
     Traffic.js             spawning, traffic AI, pass/near-miss/close-ride detection
     CarModels.js           GLB car model loader + shared clone factory
     VehicleFactory.js      model/procedural vehicle selection + procedural fallback meshes
-    BikeFactory.js         procedural motorcycle meshes (road + first-person cockpit)
+    BikeFactory.js         procedural motorcycle meshes + model/procedural selector
+    BikeModels.js          starter GSX-R 600 GLB loader + shared instance factory
+    RiderArms.js           first-person rider arms/gloves for both bike builders
     Garage.js              showroom scene, pedestal, drag rotation
     Effects.js             speed lines + crash particle effects
     geoUtils.js            geometry helpers
@@ -137,8 +154,10 @@ src/
     base.css / ui.css / hud.css   design tokens, menus, responsive layouts, HUD
 public/
   models/cars/*.glb        optimised traffic car models (embedded textures)
+  models/bike/*.glb        optimised starter Suzuki GSX-R 600 model
 tools/
   build_car_models.mjs     converts the source Sketchfab pack into public/models/cars/
+  build_bike_models.mjs    converts the source GSX-R 600 GLB into public/models/bike/
 tests/
   smoke.mjs                quick visual smoke test
   e2e.mjs                  full Playwright e2e entry point

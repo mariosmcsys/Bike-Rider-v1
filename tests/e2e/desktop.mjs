@@ -150,11 +150,22 @@ export async function runDesktop(browser) {
   check('attract world renders', bootInfo.attract === true && bootInfo.calls > 0, bootInfo);
 
   const mi0 = await menuInfo(page);
-  check('menu money $0 and starter bike', mi0.money.join() === '$0' && mi0.bikeName === 'Corsa 150', mi0);
+  check('menu money $0 and starter bike', mi0.money.join() === '$0' && mi0.bikeName === 'Suzuki GSX-R 600', mi0);
   check('menu career subtitle', mi0.careerSub === '0 / 12 completed · Next: First Ride', mi0.careerSub);
   check('menu endless subtitle', mi0.endlessSub === 'Free roam · no time limit', mi0.endlessSub);
   check('menu time trial subtitle', mi0.trialSub === '60 seconds · chase the high score', mi0.trialSub);
   check('menu records start at zero', mi0.bestScore === '0' && mi0.bestDist === '0 m', mi0);
+  const starterModel = await page.evaluate(() => {
+    const b = window.__game.attractBike;
+    return {
+      loaded: !!b.sharedResources,
+      root: b.root.name,
+      steer: !!b.steer && b.steer.name === 'Steer',
+      frontWheel: !!b.frontWheel && b.frontWheel.name === 'FrontWheel',
+      rearWheel: !!b.rearWheel && b.rearWheel.name === 'RearWheel',
+    };
+  });
+  check('starter bike uses imported Suzuki GSX-R 600 model', starterModel.loaded && starterModel.root === 'bike-corsa150' && starterModel.steer && starterModel.frontWheel && starterModel.rearWheel, starterModel);
 
   const menuRects = {};
   for (const sel of ['#menu-career', '#menu-endless', '#menu-timetrial', '#menu-garage', '#menu-settings', '#menu-bike-chip']) {
@@ -194,7 +205,7 @@ export async function runDesktop(browser) {
   await page.waitForTimeout(750);
   let gi = await garageInfo(page);
   check('garage opens with 6 bikes and 3D stage rendered', gi.active && gi.itemCount === 6 && gi.rendered === true, { active: gi.active, count: gi.itemCount, rendered: gi.rendered });
-  check('starter bike owned + selected', gi.name === 'Corsa 150' && gi.tag === 'Street Starter' && gi.items.corsa150.selected && gi.items.corsa150.sub === 'RIDING NOW', { name: gi.name, corsa: gi.items.corsa150 });
+  check('starter bike owned + selected', gi.name === 'Suzuki GSX-R 600' && gi.tag === 'Supersport Icon' && gi.items.corsa150.selected && gi.items.corsa150.sub === 'RIDING NOW', { name: gi.name, corsa: gi.items.corsa150 });
   check('unowned bikes locked with price', gi.items.viper400.locked === true && gi.items.viper400.sub === '$3,200' && gi.items.legendV4.sub === '$85,000', gi.items.viper400);
   check('SELECTED button disabled, BUY hidden', gi.select.visible && gi.select.disabled && gi.select.text === 'SELECTED' && gi.buy.hidden, gi.select);
   check('owned bike upgrades locked while unowned? no — 3 upgrade buttons enabled', gi.upgrades.length === 3 && gi.upgrades.every((u) => !u.locked && u.btnType && !u.btnDisabled), gi.upgrades);
@@ -241,7 +252,7 @@ export async function runDesktop(browser) {
   await waitMenu(page);
   await page.waitForTimeout(400);
   const miBack = await menuInfo(page);
-  check('back from garage returns to animated menu with unchanged selection', miBack.screen === 'menu' && miBack.attract === true && miBack.bikeName === 'Corsa 150' && miBack.money.join() === '$0', miBack);
+  check('back from garage returns to animated menu with unchanged selection', miBack.screen === 'menu' && miBack.attract === true && miBack.bikeName === 'Suzuki GSX-R 600' && miBack.money.join() === '$0', miBack);
 
   await page.click('#menu-settings');
   await waitScreen(page, 'settings');
@@ -937,20 +948,20 @@ export async function runDesktop(browser) {
   await page.click('.bike-item[data-bike="corsa150"]');
   await page.waitForTimeout(220);
   gi = await garageInfo(page);
-  check('viewing owned Corsa offers SELECT & RIDE, no BUY', gi.name === 'Corsa 150' && gi.select.visible && !gi.select.disabled && gi.select.text === 'SELECT & RIDE' && gi.buy.hidden && gi.items.corsa150.owned === true && gi.items.corsa150.selected === false, gi.select);
+  check('viewing owned Corsa offers SELECT & RIDE, no BUY', gi.name === 'Suzuki GSX-R 600' && gi.select.visible && !gi.select.disabled && gi.select.text === 'SELECT & RIDE' && gi.buy.hidden && gi.items.corsa150.owned === true && gi.items.corsa150.selected === false, gi.select);
   await page.click('#garage-select-btn');
   await page.waitForTimeout(220);
   gAfter = await readGame(page);
   toasts = (await getRec(page)).toasts;
   gi = await garageInfo(page);
-  check('SELECT & RIDE switches the active bike', gAfter.save.selectedBike === 'corsa150' && gAfter.ls.selectedBike === 'corsa150' && toasts.some((t) => t.text === 'Now riding the Corsa 150') && gi.select.disabled && gi.select.text === 'SELECTED' && gi.items.corsa150.selected === true && gi.items.viper400.selected === false && gi.items.viper400.sub === 'City Predator', { selected: gAfter.save.selectedBike, select: gi.select, viper: gi.items.viper400 });
+  check('SELECT & RIDE switches the active bike', gAfter.save.selectedBike === 'corsa150' && gAfter.ls.selectedBike === 'corsa150' && toasts.some((t) => t.text === 'Now riding the Suzuki GSX-R 600') && gi.select.disabled && gi.select.text === 'SELECTED' && gi.items.corsa150.selected === true && gi.items.viper400.selected === false && gi.items.viper400.sub === 'City Predator', { selected: gAfter.save.selectedBike, select: gi.select, viper: gi.items.viper400 });
 
   // Reload -> persistence
   await boot(page);
   const gR = await readGame(page);
   const miR = await menuInfo(page);
   check('reload persists wallet, bikes, selection and upgrades', gR.save.money === 37150 && JSON.stringify(gR.save.ownedBikes) === '["corsa150","viper400"]' && gR.save.selectedBike === 'corsa150' && JSON.stringify(gR.save.upgrades.viper400) === JSON.stringify({ engine: 5, brakes: 1, handling: 1 }) && gR.ls.money === 37150, { save: { money: gR.save.money, owned: gR.save.ownedBikes, sel: gR.save.selectedBike, ups: gR.save.upgrades } });
-  check('reload restores menu state (bike, records, wallet, career)', miR.bikeName === 'Corsa 150' && miR.money.join() === '$37,150' && miR.careerSub === '7 / 12 completed · Next: Against the Clock' && miR.endlessSub.startsWith('Best ') && miR.trialSub.startsWith('Best ') && miR.trialSub.includes(fmtInt(gR.save.best.timetrial.score)), miR);
+  check('reload restores menu state (bike, records, wallet, career)', miR.bikeName === 'Suzuki GSX-R 600' && miR.money.join() === '$37,150' && miR.careerSub === '7 / 12 completed · Next: Against the Clock' && miR.endlessSub.startsWith('Best ') && miR.trialSub.startsWith('Best ') && miR.trialSub.includes(fmtInt(gR.save.best.timetrial.score)), miR);
   check('reload persists missions, bests, stats and tutorial flag', JSON.stringify(gR.ls.missions.completed) === '[1,2,3,4,5,6,7]' && gR.ls.best.endless.score === gR.save.best.endless.score && gR.ls.best.timetrial.score === gR.save.best.timetrial.score && gR.ls.stats.runs === 6 && gR.ls.tutorialSeen === true, { ls: gR.ls.stats, best: gR.ls.best });
   check('boot quality + defaults resolved on reload (auto → high)', (await page.evaluate(() => window.__game.resolvedQuality === 'high' && window.__game.env.shadowsEnabled === true)));
 
@@ -1121,7 +1132,7 @@ export async function runDesktop(browser) {
   await waitMenu(page);
   await page.waitForTimeout(420);
   const miReset = await menuInfo(page);
-  check('menu returns to fresh-save state after reset', miReset.money.join() === '$0' && miReset.bikeName === 'Corsa 150' && miReset.careerSub === '0 / 12 completed · Next: First Ride' && miReset.endlessSub === 'Free roam · no time limit' && miReset.trialSub === '60 seconds · chase the high score' && miReset.bestScore === '0' && miReset.bestDist === '0 m', miReset);
+  check('menu returns to fresh-save state after reset', miReset.money.join() === '$0' && miReset.bikeName === 'Suzuki GSX-R 600' && miReset.careerSub === '0 / 12 completed · Next: First Ride' && miReset.endlessSub === 'Free roam · no time limit' && miReset.trialSub === '60 seconds · chase the high score' && miReset.bestScore === '0' && miReset.bestDist === '0 m', miReset);
 
   reportErrors('desktop session', errs);
   await ctx.close();

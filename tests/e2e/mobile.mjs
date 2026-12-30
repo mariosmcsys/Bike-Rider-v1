@@ -82,7 +82,7 @@ export async function runMobile(browser) {
   );
   check('top bar (money + bike chip) fits without overlapping, touch hint visible', insideViewport(menuRects['.menu-right .money-chip'], W, H) && menuRects['.menu-right .money-chip'].right <= menuRects['#menu-bike-chip'].left && menuRects['.menu-right .money-chip'].top >= 0 && insideViewport(menuRects['.menu-foot.hint-touch'], W, H) && menuRects['.menu-record'] === null, { money: menuRects['.menu-right .money-chip'], bike: menuRects['#menu-bike-chip'], foot: menuRects['.menu-foot.hint-touch'], record: menuRects['.menu-record'] });
   const menuMi = await menuInfo(page);
-  check('fresh save on mobile', menuMi.money.join() === '$0' && menuMi.bikeName === 'Corsa 150' && menuMi.bestScore === '0' && menuMi.bestDist === '0 m', menuMi);
+  check('fresh save on mobile', menuMi.money.join() === '$0' && menuMi.bikeName === 'Suzuki GSX-R 600' && menuMi.bestScore === '0' && menuMi.bestDist === '0 m', menuMi);
   await shot(page, 'mobile-01-menu');
 
   // ---------------------------------------------------------------- 2. Missions
